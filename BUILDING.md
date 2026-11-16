@@ -109,7 +109,7 @@ mode is a plausible-looking wrong number rather than a crash. Rewriting float
 formatting, rewriting the string library and replacing the `Matrix`/`Transform`
 scratch rings all either work or produce garbage that looks fine.
 
-`tools\verify.ps1` is the gate for those. It runs three programs in
+`tools\verify.ps1` is the gate for those. It runs six programs in
 `tools\golden\` and compares their output byte for byte against
 `tools\golden\expected\`:
 
@@ -119,6 +119,7 @@ scratch rings all either work or produce garbage that looks fine.
 | `golden_fmt.bb` | `ftoa` over a dense sweep plus every documented edge case of `Left`/`Right`/`Mid`/`Trim`/`LSet`/`RSet`/`String$`. 1936 lines. |
 | `golden_collide.bb` | sphere/box/ellipsoid/polygon collision, every response mode, contact points and normals. 1241 lines. This is the gate for any collision broadphase. |
 | `golden_x.bb` | the `.x` model loader: a cube it writes itself, in the text encoding, with normals and texture coordinates, and a real model from the release tree with a frame hierarchy, a material list and a texture. 24 lines. This is the gate for the `.x` reader. |
+| `golden_media.bb` | the `.b3d` and `.3ds` mesh loaders and the registered image formats. It writes a valid `.b3d` cube, a 24 bit `.tga` and a two colour `.iff` itself, and loads real `.3ds`, `.bmp`, `.jpg`, `.png` and `.pcx` files copied from `tools\golden\media`. What it pins: surface, vertex and triangle counts, the bounding boxes, and three decoded pixels of each image. `.md2`, `.bsp` and `LoadTerrain` need a Direct3D 7 device and cannot run in this gate, and `.dds` depends on the driver, so those are not covered here. |
 
 ```
 tools\verify.ps1                  check
@@ -335,6 +336,13 @@ encoding is pinned against a file whose every byte is known there, and a real
 model from the release tree, so the frame hierarchy, the material list and the
 texture are covered too. Every `.x` file in `_release` loads with it: 45 of
 them, both encodings.
+
+### Media file handling
+
+* `gxruntime/ddutil.cpp` - the `.dds` test compared a lowercase constant against the file name exactly as given, so `TEX.DDS` missed the DXTC loader and fell through to FreeImage, which has no DDS plugin. The name is now lowercased and matched as a suffix, while the original spelling is what gets opened.
+* `gxruntime/gxaudio.cpp` - `playFile` picked stream formats with `find`, so any path holding ".wav" or ".raw" anywhere was streamed, and `.wma` and `.asf` were routed to `FSOUND_Stream_Open`, which the vendored fmod.dll carries no support for. The test is now a suffix compare over the lowercased name, and the two dead extensions are gone; they fall through to the module loader and fail there, exactly as they failed before.
+* `blitzide/mainframe.cpp` - the PRO open and save filters advertised `.md2` as a mesh, which `LoadMesh` rejects (the dispatch is `.x`, `.3ds`, `.b3d`), left out `.b3d`, and advertised `.mid`, `.rmi` and `.sgt`, which no code path can play. The filters now list what the loaders take, `.dds` included, with rows of their own for `LoadMD2` and `LoadBSP`.
+* `bbruntime/bbaudio.cpp` - `PlayMusic`'s parameter was called `midifile`, and the FMOD backend has no MIDI code path. The name is now `file`.
 
 ### The Windows SDK
 

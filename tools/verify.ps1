@@ -16,7 +16,7 @@
 # whole thing has to match byte for byte. Any diff is a bug until proven
 # otherwise, and -Record is the only way to accept one.
 #
-# The three programs are chosen so each covers a different owner:
+# The programs are chosen so each covers a different owner:
 #
 #   golden_core.bb     entity/transform math - the gate for the geom.h
 #                      scratch-ring change, which has no other observable
@@ -25,6 +25,9 @@
 #                      cheapest and highest-yield runtime rewrites.
 #   golden_collide.bb  World::collide, the MeshCollider BVH, picking and
 #                      projection - the gate for the broadphase.
+#   golden_x.bb        the .x model reader, both encodings.
+#   golden_media.bb    the .b3d and .3ds mesh loaders and the registered
+#                      image formats (bmp, jpg, png, pcx, tga, iff).
 #
 # golden_collide needs B3_ALLOW_NO_3D_DEVICE, because no Direct3D 7 device can
 # be created on a current Windows and entities, transforms and collision are
@@ -66,6 +69,10 @@ $cases = [ordered]@{
   # text encoding, the frame hierarchy, the material list and the texture
   # are all covered and not just the cube the program writes itself.
   'xmodel'  = @('golden_x.bb',       @('xmodel.txt'), (Join-Path $repo '_release\samples\birdie\dolphin\dolphin.x'))
+  # The remaining loaders. The program writes its own .b3d/.tga/.iff files;
+  # the fourth element is a directory of real fixtures copied into the
+  # working directory before it runs.
+  'media'   = @('golden_media.bb',   @('media.txt'), '', (Join-Path $src 'media'))
 }
 if ( $Only ) {
   foreach ( $k in @($cases.Keys) ) { if ( $k -notmatch $Only ) { $cases.Remove( $k ) } }
@@ -92,6 +99,9 @@ foreach ( $name in $cases.Keys ) {
   if ( -not (Test-Path $srcPath) ) { Write-Warning "${name}: $file missing"; continue }
 
   Copy-Item $srcPath $work -Force
+  if ( $cases[$name].Count -gt 3 -and $cases[$name][3] ) {
+    Copy-Item (Join-Path $cases[$name][3] '*') $work -Force
+  }
   Push-Location $work
   $log = & $blitzcc -o "$name.exe" $file 2>&1
   if ( $LASTEXITCODE -ne 0 ) {

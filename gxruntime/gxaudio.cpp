@@ -250,6 +250,11 @@ void gxAudio::set3dListener( const float pos[3],const float vel[3],const float f
 	FSOUND_Update();
 }
 
+static bool extIs( const string &f,const char *e ){
+	int n=f.size(),m=strlen(e);
+	return n>=m && f.compare( n-m,m,e )==0;
+}
+
 gxChannel *gxAudio::playFile( const string &t,bool use_3d ){
 	string f=tolower( t );
 	StaticChannel *chan=0;
@@ -259,13 +264,11 @@ gxChannel *gxAudio::playFile( const string &t,bool use_3d ){
 		chan->play();
 		return chan;
 	}else if( 
-		f.find( ".raw" )!=string::npos ||
-		f.find( ".wav" )!=string::npos ||
-		f.find( ".mp2" )!=string::npos ||
-		f.find( ".mp3" )!=string::npos ||
-		f.find( ".ogg" )!=string::npos ||
-		f.find( ".wma" )!=string::npos ||
-		f.find( ".asf" )!=string::npos ){
+		extIs( f,".raw" ) ||
+		extIs( f,".wav" ) ||
+		extIs( f,".mp2" ) ||
+		extIs( f,".mp3" ) ||
+		extIs( f,".ogg" ) ){
 		FSOUND_STREAM *stream=FSOUND_Stream_Open( f.c_str(),use_3d,0,0 );
 		if( !stream ) return 0;
 		chan=d_new StreamChannel( stream );

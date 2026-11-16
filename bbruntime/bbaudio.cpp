@@ -127,7 +127,7 @@ void audio_link( void(*rtSym)(const char*,void*) ){
 	rtSym( "SoundVolume%sound#volume",bbSoundVolume );
 	rtSym( "SoundPan%sound#pan",bbSoundPan );
 	rtSym( "%PlaySound%sound",bbPlaySound );
-	rtSym( "%PlayMusic$midifile",bbPlayMusic );
+	rtSym( "%PlayMusic$file",bbPlayMusic );
 	rtSym( "%PlayCDTrack%track%mode=1",bbPlayCDTrack );
 	rtSym( "StopChannel%channel",bbStopChannel );
 	rtSym( "PauseChannel%channel",bbPauseChannel );

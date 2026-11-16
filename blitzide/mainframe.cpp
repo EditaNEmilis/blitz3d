@@ -234,9 +234,11 @@ static char *bbFilter=
 "Blitz Basic files (.bb)|*.bb|"
 
 #ifdef PRO
-"Image files (.bmp,.jpg,.png,.tga,.iff,.pcx)|*.bmp;*.jpg;*.png;*.tga;*.iff;*.pcx|"
-"Audio files (.wav,.mid,.mod,.mp3,.s3m,.xm,.it,.rmi,.sgt)|*.wav;*.mid;*.mod;*.mp3;*.s3m;*.xm;*.it;*.rmi;*.sgt|"
-"3D Mesh files (.x,.3ds,.md2)|*.x;*.3ds;*.md2|"
+"Image files (.bmp,.jpg,.png,.tga,.iff,.pcx,.dds)|*.bmp;*.jpg;*.png;*.tga;*.iff;*.pcx;*.dds|"
+"Audio files (.wav,.mp3,.ogg,.mod,.s3m,.xm,.it)|*.wav;*.mp3;*.ogg;*.mod;*.s3m;*.xm;*.it|"
+"3D Mesh files (.x,.3ds,.b3d)|*.x;*.3ds;*.b3d|"
+"MD2 files (.md2)|*.md2|"
+"BSP files (.bsp)|*.bsp|"
 #endif
 
 "All files|*.*||";
