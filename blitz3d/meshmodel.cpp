@@ -213,9 +213,23 @@ bool MeshModel::render( const RenderContext &rc ){
 	const Box &b=rep->getCullBox();
 	if( b.empty() ) return false;
 
-	static Frustum model_frustum;
-	new( &model_frustum ) Frustum( rc.getWorldFrustum(),-getRenderTform() );
-	if( !model_frustum.cull( b ) ) return false;
+	//Cull the box corners against the camera frustum in world space.
+	//This used to build a whole Frustum in object space per model per
+	//camera - 9 transformed verts and 6 plane constructions, each with a
+	//sqrtf in Plane(normalize) - to test the same 8 corners. Transforming
+	//the corners instead tests the identical point set against the
+	//identical planes (rigid transform preserves distance signs), for a
+	//fraction of the work. rc.getWorldFrustum() is built once per camera.
+	{
+		const Transform &tform=getRenderTform();
+		Vector corners[8];
+		for( int k=0;k<8;++k ) corners[k]=tform*b.corner(k);
+		if( !rc.getWorldFrustum().cull( corners,8 ) ){
+			extern float stats3d[10];
+			++stats3d[5];
+			return false;
+		}
+	}
 
 	if( brush_changes!=rep->brush_changes ){
 		brushes.clear();
@@ -302,6 +316,15 @@ void MeshModel::paint( const Brush &b ){
 
 const Box &MeshModel::getBox()const{
 	return rep->getBox();
+}
+
+bool MeshModel::getLocalBounds( Box &box )const{
+	//The collider tests the untransformed surface vertices, so the mesh's own
+	//object-space box is exactly the geometry a polygon hit can come from.
+	const Box &b=rep->getCullBox();
+	if( b.empty() ) return false;
+	box=b;
+	return true;
 }
 
 MeshCollider *MeshModel::getCollider()const{

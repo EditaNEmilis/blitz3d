@@ -28,6 +28,9 @@
 #   golden_x.bb        the .x model reader, both encodings.
 #   golden_media.bb    the .b3d and .3ds mesh loaders and the registered
 #                      image formats (bmp, jpg, png, pcx, tga, iff).
+#   golden_render.bb   the headless render rig: World::render culling,
+#                      ordering, mirror pass and gxScene state counts,
+#                      as numbers instead of pixels.
 #
 # golden_collide needs B3_ALLOW_NO_3D_DEVICE, because no Direct3D 7 device can
 # be created on a current Windows and entities, transforms and collision are
@@ -73,6 +76,7 @@ $cases = [ordered]@{
   # the fourth element is a directory of real fixtures copied into the
   # working directory before it runs.
   'media'   = @('golden_media.bb',   @('media.txt'), '', (Join-Path $src 'media'))
+  'render'  = @('golden_render.bb',  @('render.txt'))
 }
 if ( $Only ) {
   foreach ( $k in @($cases.Keys) ) { if ( $k -notmatch $Only ) { $cases.Remove( $k ) } }

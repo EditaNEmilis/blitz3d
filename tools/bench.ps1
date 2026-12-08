@@ -87,7 +87,7 @@ if ( -not (Test-Path $img) ) {
 
 # Cases run in this order, because scene and canvas2d each open a graphics mode
 # and DirectDraw will not give it to two processes at once.
-$order = @('bb_exec', 'scene', 'canvas2d')
+$order = @('bb_exec', 'scene', 'canvas2d', 'render3d', 'meshload')
 if ( $Only ) { $order = @($Only) }
 
 $results = [ordered]@{}
@@ -115,6 +115,8 @@ foreach ( $name in $order ) {
   $argList = switch ( $name ) {
     'canvas2d' { '' }
     'scene'    { '7' }
+    'render3d' { '' }
+    'meshload' { '' }
     default    { "$name.txt" }
   }
 
@@ -177,10 +179,11 @@ foreach ( $t in $compileTargets ) {
 }
 
 # --- probe3d ---------------------------------------------------------------
-# Does a Direct3D 7 device exist here at all? gxScene::clear/render/end
-# dereference dir3dDev with no null check, so a "no" answer means the 3D
-# submission benchmarks are not runnable on this machine and the Tier 2 3D
-# items have to be justified by reasoning rather than by measurement.
+# Does the headless render rig work here? With B3_ALLOW_NO_3D_DEVICE set,
+# RenderWorld runs its full CPU-side path with no D3D7 device (draws are
+# counted, not issued). A "no" answer means even that is unavailable -
+# historically the probe hung on a modal error box or failed to compile.
+# On a machine with a real D3D7 HAL the same case measures the device path.
 $has3D = $false
 $src = Join-Path $benchDir 'probe3d.bb'
 if ( ( -not $Only -or $Only -match 'probe3d' ) -and (Test-Path $src) ) {
@@ -200,7 +203,7 @@ if ( ( -not $Only -or $Only -match 'probe3d' ) -and (Test-Path $src) ) {
 }
 if ( -not $Quiet ) {
   Write-Host ""
-  Write-Host ("Direct3D 7 device available: " + $(if ($has3D) { 'YES' } else { 'NO - 3D submission benchmarks skipped' }))
+  Write-Host ("Headless render rig available: " + $(if ($has3D) { 'YES' } else { 'NO - render3d benchmarks unavailable' }))
 }
 
 # --- report ----------------------------------------------------------------

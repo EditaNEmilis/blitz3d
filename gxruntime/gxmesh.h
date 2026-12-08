@@ -32,6 +32,10 @@ private:
 
 	gxGraphics *graphics;
 	IDirect3DVertexBuffer7 *vertex_buff;
+	//Headless mode: no device, so no D3D vertex buffer. Vertices live in a
+	//plain heap array instead and lock/unlock/render are bookkeeping only.
+	//vertex_buff is null exactly in that case.
+	dxVertex *heap_verts;
 	WORD *tri_indices;
 
 	int max_verts,max_tris;

@@ -65,6 +65,16 @@ public:
 	const Collisions &getCollisions()const;
 	const Transform &getRenderTform()const;
 	const Transform &getPrevWorldTform()const;
+	//Bumped every time prev_tform is assigned (reset/endUpdate). World uses
+	//it to spot collision-bucket entries whose snapshot bounds went stale
+	//because the object was processed earlier in the same update.
+	int getPrevVersion()const{ return prev_version; }
+	//Index of this object in its collision-type bucket for the current
+	//World::update snapshot, or -1. Set by World during the bucket fill;
+	//used to record the object in the bucket's moved list (see world.cpp)
+	//without a per-query scan of the bucket.
+	void setBucketIndex( int n ){ bucket_index=n; }
+	int getBucketIndex()const{ return bucket_index; }
 	int getPickGeometry()const{ return pick_geom; }
 	int getObscurer()const{ return obscurer; }
 	Animation getAnimation()const{ return anim; }
@@ -73,6 +83,8 @@ public:
 
 private:
 	int coll_type;
+	int prev_version;
+	int bucket_index;
 	int order;
 	Vector coll_radii;
 	Collisions colls;

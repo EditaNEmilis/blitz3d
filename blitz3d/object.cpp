@@ -5,7 +5,7 @@
 extern gxRuntime *gx_runtime;
 
 Object::Object():
-order(0),animator(0),last_copy(0),
+order(0),prev_version(0),bucket_index(-1),animator(0),last_copy(0),
 coll_type(0),coll_radii(Vector(1,1,1)),coll_box(Box(Vector(-1,-1,-1),Vector(1,1,1))),
 pick_geom(0),obscurer(false),captured(false){
 	reset();
@@ -13,7 +13,7 @@ pick_geom(0),obscurer(false),captured(false){
 
 Object::Object( const Object &o ):
 Entity(o),
-order(o.order),animator(0),last_copy(0),
+order(o.order),prev_version(0),bucket_index(-1),animator(0),last_copy(0),
 coll_type(o.coll_type),coll_radii(o.coll_radii),coll_box(o.coll_box),
 pick_geom(o.pick_geom),obscurer(o.obscurer),captured(false){
 	reset();
@@ -38,7 +38,12 @@ Object *Object::copy(){
 void Object::reset(){
 	colls.clear();
 	velocity=Vector();
-	prev_tform=getWorldTform();
+	//Version only moves when the value does: World snapshots bounds against
+	//prev_tform and uses this counter to spot stale ones, so bumping it for
+	//an unchanged assignment would flag every static object as moved.
+	const Transform &cur=getWorldTform();
+	if( cur!=prev_tform ) ++prev_version;
+	prev_tform=cur;
 }
 
 void Object::setCollisionType( int type ){
@@ -74,7 +79,9 @@ void Object::addCollision( const ObjCollision *c ){
 
 void Object::endUpdate(){
 	velocity=(getWorldTform().v-prev_tform.v)/elapsed;
-	prev_tform=getWorldTform();
+	const Transform &cur=getWorldTform();
+	if( cur!=prev_tform ) ++prev_version;
+	prev_tform=cur;
 }
 
 void Object::capture(){

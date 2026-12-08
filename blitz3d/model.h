@@ -43,6 +43,13 @@ public:
 	virtual bool render( const RenderContext &rc ){ return false; }
 	virtual void renderQueue( int type );
 
+	//Object-space bound of the geometry World::hitTest tests for the polygon
+	//method. False means "no cheap bound", in which case the broadphase in
+	//World::collide has to keep this model as a candidate every time rather
+	//than risk rejecting a real hit. Only MeshModel overrides it: Terrain and
+	//Q3BSPModel have their own collide() and are cheap enough as singletons.
+	virtual bool getLocalBounds( Box &box )const{ return false; }
+
 	virtual Sprite *getSprite(){ return 0; }
 	virtual Terrain *getTerrain(){ return 0; }
 	virtual PlaneModel *getPlaneModel(){ return 0; }

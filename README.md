@@ -13,8 +13,10 @@ What the fork adds so far:
   MSVC 6.0 workspace left untouched. See BUILDING.md.
 * A test gate: golden transcripts, a smoke matrix, benchmarks and a single
   `tools\gate.ps1` that says whether a change is good. See BUILDING.md.
-* A performance pass over the runtime, the 2D canvas, the scene graph and the
-  compiler, measured rather than assumed.
+* A performance pass over the runtime, the 2D canvas, the scene graph, the
+  compiler and the 3D path (a spatial broadphase for collision and picking,
+  cheaper collider/normal builds, and a headless rig that makes the render
+  path measurable with no D3D7 device), measured rather than assumed.
 
 There are two ways to build this.
 

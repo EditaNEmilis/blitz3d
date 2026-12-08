@@ -4,6 +4,8 @@
 #include "gxgraphics.h"
 #include "gxruntime.h"
 
+extern float stats3d[10];
+
 static bool can_wb;
 static int  hw_tex_stages,tex_stages;
 static float BLACK[]={0,0,0};
@@ -13,19 +15,23 @@ static D3DMATRIX sphere_mat,nullmatrix;
 
 void gxScene::setRS( int n,int t ){
 	if( d3d_rs[n]==t ) return;
-	dir3dDev->SetRenderState( (D3DRENDERSTATETYPE)n,t );
+	//Counted even headless: this is the state-churn metric, and the cache
+	//behaves identically with no device, so the count matches device mode.
+	++stats3d[4];
+	if( dir3dDev ) dir3dDev->SetRenderState( (D3DRENDERSTATETYPE)n,t );
 	d3d_rs[n]=t;
 }
 
 void gxScene::setTSS( int n,int s,int t ){
 	if( d3d_tss[n][s]==t ) return;
-	dir3dDev->SetTextureStageState( n,(D3DTEXTURESTAGESTATETYPE)s,t );
+	++stats3d[4];
+	if( dir3dDev ) dir3dDev->SetTextureStageState( n,(D3DTEXTURESTAGESTATETYPE)s,t );
 	d3d_tss[n][s]=t;
 }
 
 gxScene::gxScene( gxGraphics *g,gxCanvas *t ):
 graphics(g),target(t),dir3dDev( g->dir3dDev ),
-n_texs(0),tris_drawn(0){
+n_texs(0),tris_drawn(0),last_n_texs(0),last_rs_valid(false){
 
 	memset( d3d_rs,0x55,sizeof(d3d_rs) );
 	memset( d3d_tss,0x55,sizeof(d3d_tss) );
@@ -53,7 +59,7 @@ n_texs(0),tris_drawn(0){
 	can_wb=false;
 	hw_tex_stages=1;
 	D3DDEVICEDESC7 devDesc={0};
-	if( dir3dDev->GetCaps( &devDesc )>=0 ){
+	if( dir3dDev && dir3dDev->GetCaps( &devDesc )>=0 ){
 		DWORD caps=devDesc.dpcTriCaps.dwRasterCaps;
 		//texture stages
 		hw_tex_stages=devDesc.wMaxSimultaneousTextures;
@@ -88,8 +94,10 @@ n_texs(0),tris_drawn(0){
 	setHWMultiTex( true );
 
 	//ATI lighting hack
-	dir3dDev->LightEnable( 0,true );
-	dir3dDev->LightEnable( 0,false );
+	if( dir3dDev ){
+		dir3dDev->LightEnable( 0,true );
+		dir3dDev->LightEnable( 0,false );
+	}
 
 	//globals
 	sphere_mat._11=.5f;sphere_mat._22=-.5f;sphere_mat._33=.5f;
@@ -136,7 +144,7 @@ void gxScene::setTexState( int n,const TexState &state,bool tex_blend ){
 	int tc_index=state.flags & TEX_COORDS2 ? 1 : 0;
 
 	//set canvas
-	dir3dDev->SetTexture( n,state.canvas->getTexSurface() );
+	if( dir3dDev ) dir3dDev->SetTexture( n,state.canvas->getTexSurface() );
 
 	//set addressing modes
 	setTSS( n,D3DTSS_ADDRESSU,(flags & gxCanvas::CANVAS_TEX_CLAMPU) ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP );
@@ -150,7 +158,7 @@ void gxScene::setTexState( int n,const TexState &state,bool tex_blend ){
 	case gxCanvas::CANVAS_TEX_SPHERE:
 		setTSS( n,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_CAMERASPACENORMAL );//|tc_index );
 		setTSS( n,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_COUNT2 );
-		dir3dDev->SetTransform( (D3DTRANSFORMSTATETYPE)(D3DTRANSFORMSTATE_TEXTURE0+n),&sphere_mat );
+		if( dir3dDev ) dir3dDev->SetTransform( (D3DTRANSFORMSTATETYPE)(D3DTRANSFORMSTATE_TEXTURE0+n),&sphere_mat );
 		break;
 	case gxCanvas::CANVAS_TEX_CUBE:
 		switch( state.canvas->cubeMode() & 3 ){
@@ -168,14 +176,14 @@ void gxScene::setTexState( int n,const TexState &state,bool tex_blend ){
 			setTSS( n,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_DISABLE );
 		}else{
 			setTSS( n,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_COUNT3 );//COUNT4|D3DTTFF_PROJECTED );
-			dir3dDev->SetTransform( (D3DTRANSFORMSTATETYPE)(D3DTRANSFORMSTATE_TEXTURE0+n),&inv_viewmatrix );
+			if( dir3dDev ) dir3dDev->SetTransform( (D3DTRANSFORMSTATETYPE)(D3DTRANSFORMSTATE_TEXTURE0+n),&inv_viewmatrix );
 		}
 		break;
 	default:
 		setTSS( n,D3DTSS_TEXCOORDINDEX,D3DTSS_TCI_PASSTHRU|tc_index );
 		if( state.mat_valid){
 			setTSS( n,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_COUNT2 );
-			dir3dDev->SetTransform( (D3DTRANSFORMSTATETYPE)(D3DTRANSFORMSTATE_TEXTURE0+n),(D3DMATRIX*)&state.matrix );
+			if( dir3dDev ) dir3dDev->SetTransform( (D3DTRANSFORMSTATETYPE)(D3DTRANSFORMSTATE_TEXTURE0+n),(D3DMATRIX*)&state.matrix );
 		}else{
 			setTSS( n,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_DISABLE );
 		}
@@ -230,6 +238,7 @@ void gxScene::setZMode(){
 }
 
 void gxScene::setLights(){
+	if( !dir3dDev ) return;
 	if( fx & FX_FULLBRIGHT ){
 		//no lights on
 		for( int n=0;n<_curLights.size();++n ) dir3dDev->LightEnable( n,false );
@@ -270,13 +279,14 @@ void gxScene::setHWMultiTex( bool e ){
 	for( int n=0;n<8;++n ){
 		setTSS( n,D3DTSS_COLOROP,D3DTOP_DISABLE );
 		setTSS( n,D3DTSS_ALPHAOP,D3DTOP_DISABLE );
-		dir3dDev->SetTexture( n,0 );
+		if( dir3dDev ) dir3dDev->SetTexture( n,0 );
 	}
 	for( int k=0;k<MAX_TEXTURES;++k ){
 		memset( &texstate[k],0,sizeof(texstate[k]) );
 	}
 	tex_stages=e ? hw_tex_stages : 1;
 	n_texs=0;
+	last_rs_valid=false;
 }
 
 void gxScene::setWBuffer( bool n ){
@@ -317,7 +327,7 @@ void gxScene::setAmbient2( const float rgb[] ){
 void gxScene::setViewport( int x,int y,int w,int h ){
 	if( x==viewport.dwX && y==viewport.dwY && w==viewport.dwWidth && h==viewport.dwHeight ) return;
 	viewport.dwX=x;viewport.dwY=y;viewport.dwWidth=w;viewport.dwHeight=h;
-	dir3dDev->SetViewport( &viewport );
+	if( dir3dDev ) dir3dDev->SetViewport( &viewport );
 }
 
 void gxScene::setOrthoProj( float nr,float fr,float w,float h ){
@@ -332,7 +342,7 @@ void gxScene::setOrthoProj( float nr,float fr,float w,float h ){
 	projmatrix._34=0;
 	projmatrix._43=-Q*nr;
 	projmatrix._44=1;
-	dir3dDev->SetTransform( D3DTRANSFORMSTATE_PROJECTION,&projmatrix );
+	if( dir3dDev ) dir3dDev->SetTransform( D3DTRANSFORMSTATE_PROJECTION,&projmatrix );
 }
 
 void gxScene::setPerspProj( float nr,float fr,float w,float h ){
@@ -347,7 +357,7 @@ void gxScene::setPerspProj( float nr,float fr,float w,float h ){
 	projmatrix._34=1;
 	projmatrix._43=-Q*nr;
 	projmatrix._44=0;
-	dir3dDev->SetTransform( D3DTRANSFORMSTATE_PROJECTION,&projmatrix );
+	if( dir3dDev ) dir3dDev->SetTransform( D3DTRANSFORMSTATE_PROJECTION,&projmatrix );
 }
 
 void gxScene::setFogColor( const float rgb[3] ){
@@ -387,7 +397,7 @@ void gxScene::setViewMatrix( const Matrix *m ){
 		viewmatrix=inv_viewmatrix=nullmatrix;
 	}
 
-	dir3dDev->SetTransform( D3DTRANSFORMSTATE_VIEW,&viewmatrix );
+	if( dir3dDev ) dir3dDev->SetTransform( D3DTRANSFORMSTATE_VIEW,&viewmatrix );
 }
 
 void gxScene::setWorldMatrix( const Matrix *m ){
@@ -397,10 +407,30 @@ void gxScene::setWorldMatrix( const Matrix *m ){
 		memcpy( &worldmatrix._31,m->elements[2],12 );
 		memcpy( &worldmatrix._41,m->elements[3],12 );
 	}else worldmatrix=nullmatrix;
-	dir3dDev->SetTransform( D3DTRANSFORMSTATE_WORLD,&worldmatrix );
+	if( dir3dDev ) dir3dDev->SetTransform( D3DTRANSFORMSTATE_WORLD,&worldmatrix );
 }
 
 void gxScene::setRenderState( const RenderState &rs ){
+
+	//Identical-state fast path. With the same rs as the previous call the
+	//full path below is a no-op on device state - every branch skips, and
+	//the texture loop finds hw already matching - except two things this
+	//path must preserve: n_texs bookkeeping (restored from last_n_texs),
+	//and, on a real device, the getTexSurface() mipmap force-rebuild per
+	//used slot, which is observable if a texture was dirtied between calls.
+	//Brush equality already memcmps the whole struct (Brush::operator<),
+	//so this is the same comparison. Invalidated by begin()/setHWMultiTex.
+	if( last_rs_valid && !memcmp( &rs,&last_rs,sizeof(RenderState) ) ){
+		if( dir3dDev ){
+			for( int k=0;k<MAX_TEXTURES;++k ){
+				const RenderState::TexState &ts=rs.tex_states[k];
+				if( ts.canvas && ts.blend ) ts.canvas->getTexSurface();
+			}
+		}
+		n_texs=last_n_texs;
+		return;
+	}
+
 	bool setmat=false;
 	if( memcmp( rs.color,&material.diffuse.r,12 ) ){
 		memcpy( &material.diffuse.r,rs.color,12 );
@@ -481,7 +511,7 @@ void gxScene::setRenderState( const RenderState &rs ){
 		}
 	}
 	if( setmat ){
-		dir3dDev->SetMaterial( &material );
+		if( dir3dDev ) dir3dDev->SetMaterial( &material );
 	}
 
 	n_texs=0;
@@ -490,7 +520,7 @@ void gxScene::setRenderState( const RenderState &rs ){
 		const RenderState::TexState &ts=rs.tex_states[k];
 		if( !ts.canvas || !ts.blend ) continue;
 		bool settex=false;
-		ts.canvas->getTexSurface();	//force mipmap rebuild
+		if( dir3dDev ) ts.canvas->getTexSurface();	//force mipmap rebuild
 		if( ts.canvas!=hw->canvas ){ hw->canvas=ts.canvas;settex=true; }
 		if( ts.blend!=hw->blend ){ hw->blend=ts.blend;settex=true; }
 		if( ts.flags!=hw->flags ){ hw->flags=ts.flags;settex=true; }
@@ -515,13 +545,24 @@ void gxScene::setRenderState( const RenderState &rs ){
 		hw->canvas=0;
 		setTSS( n_texs,D3DTSS_COLOROP,D3DTOP_DISABLE );
 		setTSS( n_texs,D3DTSS_ALPHAOP,D3DTOP_DISABLE );
-		dir3dDev->SetTexture( n_texs,0 );
+		if( dir3dDev ) dir3dDev->SetTexture( n_texs,0 );
 	}
+
+	last_rs=rs;
+	last_n_texs=n_texs;
+	last_rs_valid=true;
 }
 
 bool gxScene::begin( const vector<gxLight*> &lights ){
 
-	if( dir3dDev->BeginScene()!=D3D_OK ) return false;
+	//Per-frame render counters, read back through Stats3D().
+	stats3d[3]=0;
+	stats3d[4]=0;
+
+	//texstate is cleared below, behind setRenderState's back.
+	last_rs_valid=false;
+
+	if( dir3dDev && dir3dDev->BeginScene()!=D3D_OK ) return false;
 
 	//clear textures!
 	int n;
@@ -529,7 +570,7 @@ bool gxScene::begin( const vector<gxLight*> &lights ){
 		texstate[n].canvas=0;
 		setTSS( n,D3DTSS_COLOROP,D3DTOP_DISABLE );
 		setTSS( n,D3DTSS_ALPHAOP,D3DTOP_DISABLE );
-		dir3dDev->SetTexture( n,0 );
+		if( dir3dDev ) dir3dDev->SetTexture( n,0 );
 	}
 
 	//set light states
@@ -537,8 +578,8 @@ bool gxScene::begin( const vector<gxLight*> &lights ){
 	for( n=0;n<8;++n ){
 		if( n<lights.size() ){
 			_curLights.push_back( lights[n] );
-			dir3dDev->SetLight( n,&_curLights[n]->d3d_light );
-		}else{
+			if( dir3dDev ) dir3dDev->SetLight( n,&_curLights[n]->d3d_light );
+		}else if( dir3dDev ){
 			dir3dDev->LightEnable( n,false );
 		}
 	}
@@ -551,11 +592,12 @@ void gxScene::clear( const float rgb[3],float alpha,float z,bool clear_argb,bool
 	if( !clear_argb && !clear_z ) return;
 	int flags=(clear_argb ? D3DCLEAR_TARGET : 0) | (clear_z ? D3DCLEAR_ZBUFFER : 0);
 	unsigned argb=(int(alpha*255.0f)<<24)|(int(rgb[0]*255.0f)<<16)|(int(rgb[1]*255.0f)<<8)|int(rgb[2]*255.0f);
-	dir3dDev->Clear( 0,0,flags,argb,z,0 );
+	if( dir3dDev ) dir3dDev->Clear( 0,0,flags,argb,z,0 );
 }
 
 void gxScene::render( gxMesh *m,int first_vert,int vert_cnt,int first_tri,int tri_cnt ){
 
+	++stats3d[3];
 	m->render( first_vert,vert_cnt,first_tri,tri_cnt );
 	tris_drawn+=tri_cnt;
 	if( n_texs<=tex_stages ) return;
@@ -598,7 +640,7 @@ void gxScene::render( gxMesh *m,int first_vert,int vert_cnt,int first_tri,int tr
 }
 
 void gxScene::end(){
-	dir3dDev->EndScene();
+	if( dir3dDev ) dir3dDev->EndScene();
 	RECT r={ viewport.dwX,viewport.dwY,viewport.dwX+viewport.dwWidth,viewport.dwY+viewport.dwHeight };
 	target->damage( r );
 }

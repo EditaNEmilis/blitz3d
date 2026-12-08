@@ -120,6 +120,7 @@ scratch rings all either work or produce garbage that looks fine.
 | `golden_collide.bb` | sphere/box/ellipsoid/polygon collision, every response mode, contact points and normals. 1241 lines. This is the gate for any collision broadphase. |
 | `golden_x.bb` | the `.x` model loader: a cube it writes itself, in the text encoding, with normals and texture coordinates, and a real model from the release tree with a frame hierarchy, a material list and a texture. 24 lines. This is the gate for the `.x` reader. |
 | `golden_media.bb` | the `.b3d` and `.3ds` mesh loaders and the registered image formats. It writes a valid `.b3d` cube, a 24 bit `.tga` and a two colour `.iff` itself, and loads real `.3ds`, `.bmp`, `.jpg`, `.png` and `.pcx` files copied from `tools\golden\media`. What it pins: surface, vertex and triangle counts, the bounding boxes, and three decoded pixels of each image. `.md2`, `.bsp` and `LoadTerrain` need a Direct3D 7 device and cannot run in this gate, and `.dds` depends on the driver, so those are not covered here. |
+| `golden_render.bb` | the headless render rig: `RenderWorld` culling, ordering, the transparent queue and the mirror pass, recorded as per-frame counts (triangles, draw calls, state writes, models culled) instead of pixels. This is the gate for the render path. |
 
 ```
 tools\verify.ps1                  check
@@ -133,9 +134,17 @@ otherwise.
 ### Did it get faster
 
 `tools\bench.ps1` runs the programs in `tools\bench\`, which cover Blitz BASIC
-execution, the 2D canvas, the scene graph and collision, and blitzcc's own
-compile time, then reports operations per second against
+execution, the 2D canvas, the scene graph and collision, the headless
+`RenderWorld` path, load-time mesh costs (collider build, `UpdateNormals`),
+and blitzcc's own compile time, then reports operations per second against
 `tools\bench-baseline.txt`.
+
+The 3D cases worth knowing by name: `scene/collide-poly-480` (polygon
+collision at 480 pairs; was 524 ms for 20 frames before the broadphase,
+now ~11), `scene/pick-miss-800` (200 `LinePick` misses over 800 meshes),
+`render3d/render-1000` (60 headless frames of 1000 cubes), and
+`meshload/collider-build-159k` (the lazy BVH build on a 159k-triangle
+sphere; was ~504 ms, now ~140).
 
 ```
 tools\bench.ps1                                  report
@@ -174,9 +183,15 @@ need no device. With this variable set, a failed `createScene` is not fatal,
 so the engine core can be measured and golden-tested on a machine that cannot
 render 3D at all. Games never set it and still get the original error.
 
-Note what this does *not* give you: the D3D7 submission path in
-`gxruntime/gxscene.cpp` is still unmeasurable here, and `gxScene::clear`,
-`render` and `end` still dereference `dir3dDev` without a null check.
+With the variable set, `createScene` now returns a *headless* scene instead
+of none: `gxScene` and `gxMesh` guard every D3D call on a null `dir3dDev`,
+meshes live in heap vertex buffers, and draws are counted rather than
+issued. `RenderWorld` therefore runs its full CPU-side path headless -
+culling, ordering, queue building, state churn - and `tools\bench\render3d.bb`
+times it, while `tools\golden\golden_render.bb` pins its decisions (draw
+calls, triangles, models culled, state writes) by `Stats3D`. The one thing
+this cannot measure is the driver call itself on a real D3D7 HAL; the counts
+are identical either way, so state-caching work remains measurable.
 
 ## Quick reference
 

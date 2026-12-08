@@ -134,6 +134,13 @@ private:
 	TexState texstate[MAX_TEXTURES];
 	int n_texs,tris_drawn;
 
+	//Last RenderState applied by setRenderState, for the identical-state
+	//fast path there. Invalidated by begin() and setHWMultiTex(), which
+	//reset texstate behind its back.
+	RenderState last_rs;
+	int last_n_texs;
+	bool last_rs_valid;
+
 	std::set<gxLight*> _allLights;
 	std::vector<gxLight*> _curLights;
 
@@ -142,6 +149,11 @@ private:
 
 	void setRS( int n,int t );
 	void setTSS( int n,int s,int t );
+
+	//True when there is no IDirect3DDevice7 behind this scene (headless
+	//mode, see gxGraphics::createScene). Every D3D call below is guarded
+	//on it, so the engine can render "into nothing" for measurement.
+	bool headless()const{ return dir3dDev==0; }
 
 	void setLights();
 	void setZMode();

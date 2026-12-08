@@ -1,9 +1,9 @@
 
 #include "std.h"
+#include <algorithm>
 #include "meshcollider.h"
 
 static const int MAX_COLL_TRIS=16;
-static vector<Vector> tri_centres;
 
 extern float stats3d[10];
 
@@ -165,27 +165,35 @@ MeshCollider::Node *MeshCollider::createNode( const vector<int> &tris ){
 
 	//sort by axis
 	//
+	//Was a multimap<float,int> built per node: one heap node per element,
+	//and the whole build was O(n log n) allocations on top of the sort.
+	//A stable_sort over a flat vector produces the identical sequence -
+	//multimap iterates equal keys in insertion order, and so does a stable
+	//sort - so the tree built, median split included, is bit-identical.
 	int k;
-	multimap<float,int> axis_map;
+	vector<pair<float,int> > axis_pairs;
+	axis_pairs.reserve( tris.size() );
 	for( k=0;k<tris.size();++k ){
 		pair<float,int> p( tri_centres[tris[k]][axis],tris[k] );
-		axis_map.insert( p );
+		axis_pairs.push_back( p );
 	}
+	std::stable_sort( axis_pairs.begin(),axis_pairs.end(),
+		[]( const pair<float,int> &a,const pair<float,int> &b ){ return a.first<b.first; } );
 
 	//generate left node
 	//
 	vector<int> new_tris;
-	multimap<float,int>::iterator it=axis_map.begin();
-	for( k=axis_map.size()/2;k--;++it ){
-		new_tris.push_back( it->second );
+	new_tris.reserve( axis_pairs.size()/2 );
+	for( k=0;k<(int)axis_pairs.size()/2;++k ){
+		new_tris.push_back( axis_pairs[k].second );
 	}
 	c->left=createNode( new_tris );
 
 	//generate right node
 	//
 	new_tris.clear();
-	for( ;it!=axis_map.end();++it ){
-		new_tris.push_back( it->second );
+	for( k=axis_pairs.size()/2;k<(int)axis_pairs.size();++k ){
+		new_tris.push_back( axis_pairs[k].second );
 	}
 	c->right=createNode( new_tris );
 

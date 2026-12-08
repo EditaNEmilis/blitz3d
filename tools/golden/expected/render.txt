@@ -1,0 +1,13 @@
+f=1 tris=168 draws=14.0 state=9.0 culled=1.0
+f=2 tris=168 draws=14.0 state=6.0 culled=1.0
+f=3 tris=168 draws=14.0 state=6.0 culled=1.0
+f=4 tris=168 draws=14.0 state=6.0 culled=1.0
+f=5 tris=168 draws=14.0 state=6.0 culled=1.0
+f=6 tris=168 draws=14.0 state=6.0 culled=1.0
+f=7 tris=168 draws=14.0 state=6.0 culled=1.0
+f=8 tris=168 draws=14.0 state=6.0 culled=1.0
+f=9 tris=168 draws=14.0 state=6.0 culled=1.0
+f=10 tris=168 draws=14.0 state=6.0 culled=1.0
+mir=f1 tris=336 draws=28.0 state=14.0 culled=2.0
+mir=f2 tris=336 draws=28.0 state=14.0 culled=2.0
+mir=f3 tris=336 draws=28.0 state=14.0 culled=2.0

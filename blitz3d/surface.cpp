@@ -1,5 +1,6 @@
 
 #include "std.h"
+#include <algorithm>
 #include "surface.h"
 
 extern gxGraphics *gx_graphics;
@@ -61,9 +62,21 @@ void Surface::addTriangles( const vector<Triangle> &tris ){
 }
 
 void Surface::updateNormals(){
-	int k;
-	map<Vector,Vector> norm_map;
-	for( k=0;k<triangles.size();++k ){
+	//Was a map<Vector,Vector>: one heap node per distinct coordinate, and
+	//every triangle corner did a tree lookup. This collects the same
+	//face-normal contributions, stable-sorts them by coordinate (Vector's
+	//operator<, the same comparator the map used), and sums each run of
+	//equivalent coordinates in triangle order - the order the map
+	//accumulated in - so the sums, and hence the normals, are identical.
+	//a stable_sort needed: equal coordinates keep triangle order.
+	struct Corner{
+		Vector coords;
+		Vector n;
+		int vert;
+	};
+	vector<Corner> corners;
+	corners.reserve( triangles.size()*3 );
+	for( int k=0;k<triangles.size();++k ){
 		const Triangle &t=triangles[k];
 		const Vector &v0=vertices[t.verts[0]].coords;
 		const Vector &v1=vertices[t.verts[1]].coords;
@@ -71,13 +84,32 @@ void Surface::updateNormals(){
 		Vector n=(v1-v0).cross(v2-v0);
 		if( n.length()<=EPSILON ) continue;
 		n.normalize();
-		norm_map[v0]+=n;
-		norm_map[v1]+=n;
-		norm_map[v2]+=n;
+		Corner c0={v0,n,t.verts[0]};
+		Corner c1={v1,n,t.verts[1]};
+		Corner c2={v2,n,t.verts[2]};
+		corners.push_back( c0 );
+		corners.push_back( c1 );
+		corners.push_back( c2 );
 	}
-	for( k=0;k<vertices.size();++k ){
-		Vertex *v=&vertices[k];
-		v->normal=norm_map[v->coords].normalized();
+	std::stable_sort( corners.begin(),corners.end(),
+		[]( const Corner &a,const Corner &b ){ return a.coords<b.coords; } );
+
+	//Vertices no surviving triangle referenced keep the zero-vector
+	//normalised value, exactly as the map's default-inserted bucket did.
+	Vector zero_normal=Vector().normalized();
+	for( int k=0;k<vertices.size();++k ) vertices[k].normal=zero_normal;
+
+	int k=0;
+	while( k<(int)corners.size() ){
+		int j=k+1;
+		Vector sum=corners[k].n;
+		while( j<(int)corners.size() && !(corners[j].coords<corners[k].coords) && !(corners[k].coords<corners[j].coords) ){
+			sum+=corners[j].n;
+			++j;
+		}
+		Vector normal=sum.normalized();
+		for( int m=k;m<j;++m ) vertices[corners[m].vert].normal=normal;
+		k=j;
 	}
 }
 

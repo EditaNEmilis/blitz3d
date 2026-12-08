@@ -568,6 +568,18 @@ gxScene *gxGraphics::createScene( int flags ){
 		dir3d->Release();
 		dir3d=0;
 	}
+
+	//Headless rig: no D3D7 device exists on current Windows, but the
+	//engine-side render path (culling, ordering, state dedupe) is pure CPU
+	//and is what the benchmarks measure. With the env var set, hand back a
+	//scene whose dir3dDev is null; every D3D call in gxScene/gxMesh is
+	//guarded on it. Games never set the var and still get the error.
+	if( getenv( "B3_ALLOW_NO_3D_DEVICE" ) ){
+		gxScene *scene=d_new gxScene( this,back_canvas );
+		scene_set.insert( scene );
+		dummy_mesh=createMesh( 8,12,0 );
+		return scene;
+	}
 	return 0;
 }
 
@@ -600,8 +612,10 @@ gxMesh *gxGraphics::createMesh( int max_verts,int max_tris,int flags ){
 
 	D3DVERTEXBUFFERDESC desc={ sizeof(desc),vbflags,VTXFMT,max_verts };
 
-	IDirect3DVertexBuffer7 *buff;
-	if( dir3d->CreateVertexBuffer( &desc,&buff,0 )<0 ) return 0;
+	IDirect3DVertexBuffer7 *buff=0;
+	if( dir3d ){
+		if( dir3d->CreateVertexBuffer( &desc,&buff,0 )<0 ) return 0;
+	}
 	WORD *indices=d_new WORD[max_tris*3];
 	gxMesh *mesh=d_new gxMesh( this,buff,indices,max_verts,max_tris );
 	mesh_set.insert( mesh );

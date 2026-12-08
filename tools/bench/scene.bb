@@ -170,9 +170,67 @@ EndIf
 ;
 
 ;
-;	Cases 5 (animation), 6 (CameraPick) and 8 (UpdateNormals / MeshesIntersect)
-;	are not in the default run. CameraPick crashes on this build and the other
-;	two produce timings too small for MilliSecs() to resolve, so including them
+;	8 collide-poly-480: case 4 at 480 pairs. This is the broadphase case:
+;	without a spatial partition collide() is O(n x n) with a BVH descent per
+;	pair, so this is the number the grid in World::collide moves.
+;
+If sel$ = "8" Or sel$ = "7" Then
+	ClearWorld
+	ClearCollisions
+	Collisions 1, 2, 2, 2
+	For i = 0 To 480 - 1
+		movers(i) = CreateCube()
+		EntityType movers(i), 1, 0
+		PositionEntity movers(i), 0, 0, i * 8
+		ents(i) = CreateCube()
+		EntityType ents(i), 2, 0
+		PositionEntity ents(i), 0, 0, i * 8 + 4
+	Next
+	UpdateWorld
+	best = 0
+	For f = 1 To REPS
+		t = MilliSecs()
+		For i = 0 To FRAMES - 1
+			For f = 0 To 480 - 1
+				TranslateEntity movers(f), 0, 0, .5
+			Next
+			UpdateWorld
+		Next
+		t = MilliSecs() - t
+		If best = 0 Or t < best Then best = t
+	Next
+	WriteLine out,"collide-poly-480" + Chr(9) + REPS + Chr(9) + (FRAMES * 480) + Chr(9) + best
+EndIf
+
+;
+;	9 pick-miss-800: LinePick rays that miss everything, over 800 polygon
+;	meshes. traceRay tests every pickable object because it returns the
+;	last hit in enumeration order, so a miss used to pay a BVH descent per
+;	object. The per-object bound reject is what this measures.
+;
+If sel$ = "9" Or sel$ = "7" Then
+	ClearWorld
+	For i = 0 To 800 - 1
+		ents(i) = CreateCube()
+		EntityPickMode ents(i), 2, 1
+		PositionEntity ents(i), (i Mod 40) * 4 - 80, ((i / 40) Mod 20) * 4 - 40, 20 + (i / 800) * 0
+	Next
+	best = 0
+	For f = 1 To REPS
+		t = MilliSecs()
+		For i = 0 To 199
+			Local e = LinePick( 1000, 1000, -1000, 0, 0, 2000, 0 )
+			If e Then g_sink# = g_sink# + PickedTime()
+		Next
+		t = MilliSecs() - t
+		If best = 0 Or t < best Then best = t
+	Next
+	WriteLine out,"pick-miss-800" + Chr(9) + REPS + Chr(9) + 200 + Chr(9) + best
+EndIf
+
+;
+;	Cases 5 (animation) and 6 (CameraPick) are not in the default run: their
+;	timings are too small for MilliSecs() to resolve, so including them
 ;	would add noise rather than signal. The animation path is covered by the
 ;	geometry golden instead, which exercises the same Quat::normalized and
 ;	Matrix paths deterministically.

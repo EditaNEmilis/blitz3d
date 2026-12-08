@@ -24,6 +24,10 @@ public:
 private:
 	vector<Vertex> vertices;
 	vector<Triangle> triangles;
+	//Per-triangle centres during the build. Used to be a file-static shared
+	//between instances; a member cannot be clobbered by constructing
+	//another collider mid-build, and costs nothing.
+	vector<Vector> tri_centres;
 
 	struct Node{
 		Box box;
