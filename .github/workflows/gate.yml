@@ -1,0 +1,52 @@
+name: gate
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  gate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MFC (x86)
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.ATL -property installationPath
+          if (-not $vs) { throw "Visual Studio with ATL/MFC not found on runner" }
+          Write-Host "VS at $vs"
+
+      - name: Stage third-party trees
+        shell: pwsh
+        run: |
+          if (-not (Test-Path freeimage241)) {
+            git clone --depth 1 https://github.com/BlitzResearch/freeimage241
+          }
+          if (-not (Test-Path fmodapi375win\api\inc\fmod.h)) {
+            $zip = Join-Path $env:TEMP "fmodapi375win.zip"
+            Invoke-WebRequest -Uri "https://web.archive.org/web/2018id_/http://www.fmod.org/files/public/fmodapi375win.zip" -OutFile $zip
+            Expand-Archive -Path $zip -DestinationPath . -Force
+          }
+          if (-not (Test-Path freeimage241\Source\FreeImageLib\Release\FreeImage.lib)) {
+            throw "freeimage241 missing FreeImage.lib. Review the BlitzResearch fork layout."
+          }
+
+      - name: Build and gate (no bench on PRs)
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq "schedule" -or $env:GITHUB_EVENT_NAME -eq "workflow_dispatch") {
+            ./tools/gate.ps1
+          } else {
+            ./tools/gate.ps1 -NoBench
+          }
+
+      - name: Upload bench report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-report
+          path: tools/bench-current.txt
+          if-no-files-found: ignore

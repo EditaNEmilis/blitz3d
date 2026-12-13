@@ -22,6 +22,8 @@ b3_lib( blitz3d blitz3d
 	# of the .x file, and the loader reads the standard templates out of
 	# the tree the parser builds. Swap it for loader_x.cpp if you restore
 	# the SDK and want the original back.
+	# loader_x.cpp stays in the tree for exactly that reason. Do not delete
+	# it as dead code. It is absent from this list on purpose.
 	loader_x_native.cpp loader_x.h
 	md2model.cpp md2model.h
 	md2norms.cpp md2norms.h

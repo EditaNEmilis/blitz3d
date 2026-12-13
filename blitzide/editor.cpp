@@ -351,7 +351,7 @@ void Editor::print(){
 	fr.rc.bottom=fr.rcPage.bottom-MARG;
 
 	char buff[MAX_PATH];
-	strcpy( buff,name.c_str() );
+	strncpy_s( buff,name.c_str(),MAX_PATH );
 
 	DOCINFO di={sizeof(di)};
 	di.lpszDocName=buff;
@@ -527,8 +527,8 @@ LRESULT Editor::onFind( WPARAM w,LPARAM l ){
 	findFlags=0;
 	if( finder->MatchCase() ) findFlags|=FR_MATCHCASE;
 	if( finder->MatchWholeWord() ) findFlags|=FR_WHOLEWORD;
-	strcpy( findBuff,finder->GetFindString() );
-	strcpy( replaceBuff,finder->GetReplaceString() );
+	strncpy_s( findBuff,finder->GetFindString(),256 );
+	strncpy_s( replaceBuff,finder->GetReplaceString(),256 );
 
 	if( finder->FindNext() ){
 		found=findNext( true );

@@ -1,0 +1,42 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "x86-release",
+      "displayName": "x86 Release (Ninja)",
+      "description": "32-bit Release build. Requires an x86 developer shell: call vcvarsall.bat x86 first, or use tools\\build.cmd.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "x86-debug",
+      "displayName": "x86 Debug (Ninja)",
+      "description": "32-bit Debug build. Requires an x86 developer shell: call vcvarsall.bat x86 first, or use tools\\build.cmd --debug.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "x86-release",
+      "configurePreset": "x86-release",
+      "jobs": 0
+    },
+    {
+      "name": "x86-debug",
+      "configurePreset": "x86-debug",
+      "jobs": 0
+    }
+  ]
+}

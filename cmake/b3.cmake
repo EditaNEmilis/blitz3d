@@ -52,24 +52,6 @@ function( b3_lib name outlib )
 		ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib" )
 endfunction()
 
-# b3_o1(<target>)
-# Pin a target to /O1.
-#
-# NO LONGER USED. The .dsp files built the code-generating chain (compiler,
-# linker, blitzcc) at /O1 while the runtime used /O2. That split was fidelity to
-# the originals, but these three targets are build-time tools, not shipped
-# runtime code, so their codegen only has to be behaviourally identical and
-# nothing in it is measured. Measured with tools\bench.ps1: blitzcc compiles a
-# full game in 44-90ms, and /O2 versus /O1 does not move that enough to matter
-# either way, so the flag stays off for the reason that actually holds - there is
-# nothing to buy and a fidelity argument that does not apply to build tools.
-#
-# Kept as a function so a future experiment is one call rather than a new
-# helper, and so the reasoning is recorded where the flag used to be.
-function( b3_o1 target )
-	target_compile_options( ${target} PRIVATE /O1 )
-endfunction()
-
 # b3_bin(<name> <WIN32|CONSOLE|SHARED> SOURCES ... )
 # One of the shipped .exe/.dll targets. The per-project CMakeLists add the
 # defines and libraries that the matching .dsp carried.

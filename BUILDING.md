@@ -1,6 +1,6 @@
 # Building Blitz3D with a modern toolchain
 
-The original build in `README.TXT` is an MSVC 6.0 workspace. That compiler is
+The original build in `README.md` is an MSVC 6.0 workspace. That compiler is
 long gone, and the IDE plus debugger need MFC, which no longer pairs with the
 free Visual Studio SKUs. This tree builds the same fourteen projects with
 Visual Studio 2019/2022 through CMake and Ninja, with no source-level change
@@ -21,13 +21,13 @@ beyond the fixes listed further down.
 ## The two third-party trees
 
 Both belong *inside* this directory, next to the project folders, exactly as
-`README.TXT` step 1 and 2 describe.
+`README.md` step 1 and 2 describe.
 
 **`freeimage241/`** is a git clone of Blitz Research's FreeImage fork. It ships
 the prebuilt `Source/FreeImageLib/Release/FreeImage.lib`, so nothing needs to be
 compiled. One header was fixed (see `FreeImage.h` below).
 
-**`fmodapi375win/`** is no longer downloadable. The URL in `README.TXT`,
+**`fmodapi375win/`** is no longer downloadable. The URL in `README.md`,
 `http://www.fmod.org/files/public/fmodapi375win.zip`, now returns the fmod.com
 single-page app as a 453-byte HTML file, and the `fmod/fmodex` GitHub repository
 returns 404. The genuine archive is preserved by the Internet Archive:
@@ -66,6 +66,25 @@ cmake --build build
 The x86 environment is mandatory. Blitz3D is a 32-bit application end to end,
 from the generated x86 code to the prebuilt FreeImage and FMOD import libraries,
 and the build refuses to configure for x64.
+
+## The `_release` payload
+
+`_release\` is tracked in git on purpose. It is the shipped payload: the
+samples under `_release\samples`, the games under `_release\Games`, the help
+tree and the media files. Fresh binaries from `tools\build.cmd` land in
+`_release\` and `_release\bin` on top of it.
+
+Two tools depend on the payload being present in a fresh clone:
+`tools\verify.ps1` runs `golden_x` against
+`_release\samples\birdie\dolphin\dolphin.x`, and `tools\rungame.ps1` compiles
+and runs games straight out of `_release`. Moving the payload out of git
+would need a fetch step with pinned hashes before either tool could run.
+Until that exists, keep it tracked. The `.gitignore` entry that used to hide
+it did nothing while the files stayed tracked.
+
+A corollary: committing a build into `_release\bin` is normal for this repo.
+Do not hand-edit the payload samples to make a test pass. Fix the engine or
+the test instead.
 
 ## Output
 
@@ -409,7 +428,7 @@ them, both encodings.
 
 The `.dsp` files and the two headers that reach into the third-party trees
 assume the dependencies sit one level *above* this directory, which contradicts
-`README.TXT` steps 1 and 2. Since CMake supplies the include directories, the
+`README.md` steps 1 and 2. Since CMake supplies the include directories, the
 hardcoded paths became plain header names:
 
 * `gxruntime/std.h` — `#include <fmod.h>`
@@ -471,9 +490,19 @@ tools/why.ps1           run a program and dump the text of any window it owns
 ```
 
 The original `blitz3d.dsw` and the `.dsp` files are untouched, so the MSVC 6.0
-route in `README.TXT` still describes what the sources were written for. The
+route in `README.md` still describes what the sources were written for. The
 CMake files mirror each `.dsp`'s source list, defines, libraries and output path.
+
+Two deliberate divergences between the lists:
+
+* `blitz3d` builds `loader_x_native.cpp` plus `xfile.cpp` under CMake and
+  `loader_x.cpp` in the `.dsp`. See "The `.x` model format" above.
+* `asm_makeinsts` is in the MSVC 6 workspace only. It generates
+  `compiler\assem_x86\asm_insts.cpp` from `asm_makeinsts\nasm_insts.txt`
+  and has no CMake target. The generated file is checked in, so the modern
+  build never needs it. Rebuild it from the old workspace only when the
+  instruction table itself changes.
 
 ## Licence
 
-Unchanged: zlib/libpng, as stated in `README.TXT` and `LICENSE.TXT`.
+Unchanged: zlib/libpng, as stated in `README.md` and `LICENSE.md`.

@@ -282,7 +282,7 @@ void MainFrame::cursorMoved( Editor *editor ){
 	int row,col;
 	editor->getCursor( &row,&col );
 	char mod=editor->getModified() ? '*' : ' ';
-	char str[64];sprintf( str,"Row:%i Col:%i %c",row,col,mod );
+	char str[64];_snprintf_s( str,sizeof(str),_TRUNCATE,"Row:%i Col:%i %c",row,col,mod );
 	statusBar.SetPaneText( 1,str );
 }
 

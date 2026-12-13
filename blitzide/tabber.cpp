@@ -75,8 +75,14 @@ void Tabber::refresh(){
 	CRect r=getInnerRect();
 	CWnd *wnd=getTabWnd( curr );
 	wnd->MoveWindow( r.left,r.top,r.Width(),r.Height() );
+#ifdef DEBUGGER_EXPORTS
+	// Debugger variant: the tab switch must not steal focus from
+	// the running program view. The IDE variant shows and focuses.
+	wnd->ShowWindow( SW_SHOWNA );
+#else
 	wnd->ShowWindow( SW_SHOW );
 	wnd->SetFocus();
+#endif
 }
 
 Tabber::Tab *Tabber::getTab( int index )const{

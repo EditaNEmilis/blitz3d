@@ -7,8 +7,12 @@ b3_bin( debugger SHARED
 	prefs.cpp prefs.h
 	sourcefile.cpp sourcefile.h
 	stdafx.cpp stdafx.h
-	stdutil.cpp
-	tabber.cpp tabber.h
+	# stdutil.cpp and tabber.cpp/.h here are VC6 shims that pull in the
+	# canonical copies from stdutil\ and blitzide\. The modern build
+	# links the stdutil library directly and compiles Tabber from
+	# blitzide\, so the shims stay out of this list.
+	../blitzide/tabber.cpp
+	../blitzide/tabber.h
 	debugger.h )
 
 target_compile_definitions( debugger PRIVATE _WINDOWS _USRDLL _WINDLL DEBUGGER_EXPORTS )

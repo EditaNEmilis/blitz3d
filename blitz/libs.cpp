@@ -234,7 +234,7 @@ static const char *linkUserLibs(){
 	do{
 		if( err=loadUserLib( fd.cFileName ) ){
 			static char buf[64];
-			sprintf( buf,"Error in userlib '%s' - %s",fd.cFileName,err );
+			_snprintf_s( buf,sizeof(buf),_TRUNCATE,"Error in userlib '%s' - %s",fd.cFileName,err );
 			err=buf;break;
 		}
 

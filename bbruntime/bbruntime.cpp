@@ -18,9 +18,8 @@ void  bbAppTitle( BBStr *ti,BBStr *cp ){
 
 void  bbRuntimeError( BBStr *str ){
 	string t=*str;delete str;
-	if( t.size()>255 ) t[255]=0;
 	static char err[256];
-	strcpy( err,t.c_str() );
+	strncpy_s( err,t.c_str(),256 );
 	RTEX( err );
 }
 

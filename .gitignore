@@ -5,7 +5,6 @@
 *.opt
 Debug
 Release
-_release
 __*_Win32_*
 /innosetup/installs
 
@@ -36,3 +35,14 @@ collide.txt
 # next to it (tools\bench-baseline.txt) is the one worth keeping and is
 # committed; this is just a scratch output.
 tools/bench-current.txt
+
+# NOTE: _release is deliberately tracked. It is the shipped payload
+# (samples, games, help, media) that tools\verify.ps1 and
+# tools\rungame.ps1 run against, and tools\build.cmd stages fresh
+# binaries into it. Removing it from git would need a fetch step
+# with pinned hashes first. See BUILDING.md, "The _release payload".
+# Build outputs staged into the payload are generated, not source.
+# Track a fresh binary only on purpose, e.g. a release commit.
+_release/Blitz3D.exe
+_release/bin/
+_release/cfg/blitzide.prefs

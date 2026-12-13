@@ -1,2 +1,6 @@
 *.dsw	eol=crlf
 *.dsp	eol=crlf
+*.cpp	eol=lf
+*.h	eol=lf
+*.ps1	eol=crlf
+*.cmd	eol=crlf
